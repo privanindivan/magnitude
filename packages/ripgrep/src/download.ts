@@ -1,8 +1,15 @@
 import { mkdir, rm } from 'node:fs/promises'
-import { join, basename } from 'node:path'
+import { join, basename, win32 } from 'node:path'
 import { getTarget, getVersion } from './platform'
 
 const REPO = 'microsoft/ripgrep-prebuilt'
+
+// Windows ships bsdtar as System32\tar.exe, and it reads the .zip release. A `tar` found first on
+// PATH, such as GNU tar from Git for Windows, cannot: it reads `C:\...` as a remote host and has no
+// zip support.
+const tarExecutable = process.platform === 'win32'
+  ? win32.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe')
+  : 'tar'
 
 function sleep(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms))
@@ -61,7 +68,7 @@ export async function downloadRg(destDir: string, targetOverride?: string): Prom
 
     // Extract
     const tarArgs = isWin ? ['-xf', tmpFile, '-C', destDir] : ['-xzf', tmpFile, '-C', destDir]
-    const proc = Bun.spawn(['tar', ...tarArgs], { stdout: 'ignore', stderr: 'pipe' })
+    const proc = Bun.spawn([tarExecutable, ...tarArgs], { stdout: 'ignore', stderr: 'pipe' })
     const exitCode = await proc.exited
     if (exitCode !== 0) {
       const stderr = await new Response(proc.stderr).text()
