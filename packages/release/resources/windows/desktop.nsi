@@ -61,16 +61,21 @@ Var ExitCode
 !macro Lease
   System::Call '$PLUGINSDIR\MagnitudeInstallGuard.dll::HoldOwnership() i .r0'
   ${If} $0 != 0
+    !insertmacro LogStep "HoldOwnership" $0
+    !insertmacro FormatDetail $6
+    ; A held or shared lock (32, 33) is the only sign that Magnitude is running. Any other code is
+    ; about the data folder itself, so the message says that and shows the detail, not "quit Magnitude".
     ${If} $0 == 32
     ${OrIf} $0 == 33
       StrCpy $ExitCode 32
+      MessageBox MB_OK|MB_ICONSTOP "Close Magnitude using Quit from its tray menu, then run setup again. Installation access could not be acquired (code $0).$6" /SD IDOK
     ${ElseIf} $0 == 5
       StrCpy $ExitCode 5
+      MessageBox MB_OK|MB_ICONSTOP "Access to Magnitude's data folder was denied (code 5). Check that your account can write to it.$6" /SD IDOK
     ${Else}
       StrCpy $ExitCode 1
+      MessageBox MB_OK|MB_ICONSTOP "Magnitude's data folder could not be opened (code $0).$6" /SD IDOK
     ${EndIf}
-    !insertmacro LogStep "HoldOwnership" $0
-    MessageBox MB_OK|MB_ICONSTOP "Close Magnitude using Quit from its tray menu, then run setup again. Installation access could not be acquired (code $0)." /SD IDOK
     SetErrorLevel $ExitCode
     Abort
   ${EndIf}
